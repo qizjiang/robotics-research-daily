@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2026-12-28-reader-v3-qzdot-incremental';
+const APP_VERSION = '2026-12-28-reader-v4-qzdot-broad';
 const FAVORITES_KEY = 'robotics-daily-favorites-v1';
 const FAVORITES_SEEN_KEY = 'robotics-daily-favorites-seen-v1';
 let db = window.ROBOTICS_DAILY || { records: [], editions: [], briefs: [] };
@@ -42,7 +42,7 @@ function scoreOf(record) {
   return record.popularity?.status === 'verified' && Number.isFinite(score) && array(record.popularity?.evidence).length ? score : -1;
 }
 function compareRecords(a, b) { return scoreOf(b) - scoreOf(a) || Number(!!b.featured) - Number(!!a.featured) || String(b.publishedAt || b.discoveredAt || '').localeCompare(String(a.publishedAt || a.discoveredAt || '')) || String(a.id).localeCompare(String(b.id)); }
-function editionDay(edition) { return dayOf(edition.completedAt || edition.scheduledAt || edition.startedAt) || /^\d{4}-\d{2}-\d{2}/.exec(edition.id || '')?.[0] || ''; }
+function editionDay(edition) { return /^\d{4}-\d{2}-\d{2}$/.test(edition.archiveDate || '') ? edition.archiveDate : dayOf(edition.completedAt || edition.scheduledAt || edition.startedAt) || /^\d{4}-\d{2}-\d{2}/.exec(edition.id || '')?.[0] || ''; }
 function normalize(value) { return String(value || '').normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''); }
 function searchText(record) { return [record.title, record.zhTitle, record.summary, record.background, record.innovation, record.experiments, record.conclusion, record.evaluation, record.futureDirections, ...Object.values(record.learningClassical || {}).filter(value => typeof value === 'string'), ...array(record.tags), ...array(record.authors)].filter(Boolean).join(' '); }
 function withinEditDistance(a, b, limit = 1) {
@@ -199,7 +199,7 @@ function card(record) {
   return `<article class="paper" id="${esc(anchor)}" data-record-id="${esc(record.id)}"><div class="paper-top"><div class="paper-heading-row"><div class="paper-meta">${badges(record)}</div>${favoriteButton(record)}</div><h3><a href="${esc(safeUrl(record.canonicalUrl))}" target="_blank" rel="noopener noreferrer">${esc(recordTitle(record))}</a></h3>${record.zhTitle && record.title ? `<p class="en-title">${esc(record.title)}</p>` : ''}<p class="paper-summary">${esc(record.summary || record.innovation || '')}</p><div class="paper-footer"><div class="record-date">原文日期 ${esc(sourceDate(record.publishedAt) || '日期待核实')}${record.version ? ' · ' + esc(record.version) : ''}<br>收录 ${esc(shortTime(record.discoveredAt))}${record.updatedAt && record.updatedAt !== record.discoveredAt ? ' · 更新 ' + esc(shortTime(record.updatedAt)) : ''}</div><div class="links">${recordLinks(record)}</div></div>${state.mode === 'favorites' ? `<p class="favorite-source">跟踪原始来源：<a href="${esc(safeUrl(record.canonicalUrl))}" target="_blank" rel="noopener noreferrer">${esc(record.canonicalUrl || '待补充')}</a></p>` : ''}</div>${revisionNote(record)}${learningComparison(record)}<details class="analysis-details"><summary>阅读完整分析 <span class="analysis-hint">背景 · 创新 · 实验 · 结论 · 评价 · 展望</span></summary><div class="analysis-grid">${fields.map(([label, key], index) => `<section class="analysis-section ${index >= 4 ? 'editorial' : ''}"><h4><span>0${index + 1}</span>${label}${index >= 4 ? ' · 编辑分析' : ''}</h4><p>${esc(record[key] || '目前没有足够原文证据，待核实补充。').replace(/\n/g, '<br>')}</p></section>`).join('')}</div><div class="evidence-notes"><h4>原文依据 · ${esc(record.evidence || '以所列原始资料为准')}</h4>${array(record.evidenceDetails).map(evidence => `<p><a href="${esc(safeUrl(evidence.url))}" target="_blank" rel="noopener noreferrer">${esc(evidence.location || '原文')} ↗</a> · ${esc(evidence.supports)}</p>`).join('')}${record.popularity?.basis ? `<p>关注度依据：${esc(record.popularity.basis)}</p>` : ''}</div></details></article>`;
 }
 function briefCard(record, unresolved = false) {
-  const status = unresolved ? '待全文核验' : '创新点速览';
+  const status = record.status === 'pending_fulltext' ? '摘要索引 · 待全文核验' : unresolved ? '待全文核验' : '创新点速览';
   return `<article class="brief-card" id="paper-${esc(record.id)}" data-record-id="${esc(record.id)}"><div class="paper-heading-row"><div class="paper-meta">${badges(record)}<span class="tag ${unresolved ? 'amber' : 'neutral'}">${status}</span></div>${favoriteButton(record)}</div><h3>${esc(recordTitle(record))}</h3><p>${esc(record.innovation || record.summary || '创新点仍待核实。')}</p><div class="links">${recordLinks(record)}</div><p class="brief-meta">${record.publishedAt ? '原文日期 ' + esc(sourceDate(record.publishedAt)) + ' · ' : ''}${esc(record.evidence || (unresolved ? '当前为候选线索，尚未完成全文核验。' : '已归档，保留核心创新点。'))}</p>${state.mode === 'favorites' ? `<p class="favorite-source">跟踪原始来源：<a href="${esc(safeUrl(record.canonicalUrl))}" target="_blank" rel="noopener noreferrer">${esc(record.canonicalUrl || '待补充')}</a></p>` : ''}${revisionNote(record)}</article>`;
 }
 function renderCalendar() {
@@ -271,7 +271,7 @@ function render() {
     $('briefs').innerHTML = '';
   } else if (filtered.length) {
     $('reports').innerHTML = complete.map(card).join('');
-    $('briefs').innerHTML = `${briefs.length ? `<details class="brief-section" ${filtering || favorites ? 'open' : ''}><summary><span>更多研究 · ${briefs.length}</span><small>展开阅读创新点 ↓</small></summary><p class="brief-intro">本轮精选之外的研究，也保留值得关注的创新点。</p>${briefs.map(record => briefCard(record)).join('')}</details>` : ''}${candidates.length ? `<details class="brief-section" ${filtering || favorites ? 'open' : ''}><summary><span>研究线索 · ${candidates.length}</span><small>待全文核验 ↓</small></summary><p class="brief-intro">以下为已发现的研究线索。创新点来自当前可核实材料，完整实验与评价待补充。</p>${candidates.map(record => briefCard(record, true)).join('')}</details>` : ''}`;
+    $('briefs').innerHTML = `${briefs.length ? `<details class="brief-section" ${filtering || favorites || state.day === [...dateMap.keys()].sort().at(-1) ? 'open' : ''}><summary><span>更多研究 · ${briefs.length}</span><small>展开阅读创新点 ↓</small></summary><p class="brief-intro">本轮精选之外的研究，也保留值得关注的创新点。</p>${briefs.map(record => briefCard(record)).join('')}</details>` : ''}${candidates.length ? `<details class="brief-section" ${filtering || favorites || state.day === [...dateMap.keys()].sort().at(-1) ? 'open' : ''}><summary><span>研究线索 · ${candidates.length}</span><small>待全文核验 ↓</small></summary><p class="brief-intro">以下为已发现的研究线索。创新点来自当前可核实材料，完整实验与评价待补充。</p>${candidates.map(record => briefCard(record, true)).join('')}</details>` : ''}`;
   } else {
     const emptyTitle = favorites && !favoriteIds.size ? '把值得跟进的研究，放进收藏' : state.query ? '暂时没有匹配的研究' : !dateMap.has(state.day) && state.day !== 'all' && !favorites ? '这一天还没有日报' : '当前筛选下暂无研究';
     const emptyText = favorites && !favoriteIds.size ? '点击研究卡片右上角的 ☆，在这里查看原文和后续变化。' : filtering ? '试试更短的关键词，或重置研究方向与内容类型。' : '可以选择日历中有记录的日期，或浏览全部历史。';
@@ -336,7 +336,10 @@ async function loadCompleteArchive(manifest) {
   if (!manifest.qzdotArchive) return base;
   const index = await fetchJSON('./qzdot/index.json?v=' + encodeURIComponent(manifest.readerVersion), 12000);
   if (!Array.isArray(index.months) || index.months.some(month => !/^\d{4}-\d{2}$/.test(month))) throw new Error('增量索引格式不可用');
-  const chunks = await Promise.all(unique(index.months).sort().map(month => fetchJSON('./qzdot/' + month + '.json?v=' + encodeURIComponent(manifest.readerVersion))));
+  const supplemental = index.supplements || [];
+  if (!Array.isArray(supplemental) || supplemental.some(name => !/^\d{4}-\d{2}-broad-\d{2,3}$/.test(name))) throw new Error('历史补充索引格式不可用');
+  const files = [...unique(index.months).sort(), ...unique(supplemental).sort()];
+  const chunks = await Promise.all(files.map(name => fetchJSON('./qzdot/' + name + '.json?v=' + encodeURIComponent(manifest.readerVersion))));
   return mergeQzdotArchive(base, chunks, manifest);
 }
 

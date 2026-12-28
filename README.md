@@ -13,3 +13,9 @@ VLA、World Action Model、机器人强化学习与经典机器人理论的中�
 - 更新当月文件及月份索引、`preview.json`（最新日期和 Top 5）与 `site-manifest.json`（readerVersion、records、briefs、lastScanAt、latestEditionId、contentHash）；仅前端变更才调整 assetsVersion / APP_VERSION 与 index.html 资源版本。data.json 的 baseReaderVersion 独立。
 - 只发布经核读的公共研究摘要；补录明确原文日期和收录日期，热度未核实时不虚构。正常同步不另发邮件。检查 GitHub Pages 部署、当天及历史搜索。
 - 收藏使用各浏览器本地存储，域名变更时旧域名收藏不会自动跨域；如有旧备份，可由页面导入。
+
+## 广覆盖研究恢复（2026-12-28）
+
+晨报仍精选 5 篇机器人研究；网站不限制数量。历史补检以 arXiv 官方 API 的 cs.RO 和相关交叉类别为主体，按北京时间首次提交日期索引，不把补录时间当作首发时间；部分额外官方项目独立核读。索引根据标题和摘要筛选研究主题，未阅读全文的条目标记「摘要索引 · 待全文核验」，不提供虚构实验结果或热度。该轮未穷尽所有会议、期刊与企业公告，也未逐一追溯所有论文修订。原期 Top5、完整解读与原始归档保留。
+
+历史广覆盖分片见 qzdot/index.json 的 supplements 列表，文件名 YYYY-MM-broad-NN.json；其 edition.archiveDate 指定真实历史归档日，startedAt/completedAt 为实际补录时间。合并顺序：原始基线、months、supplements；按研究 ID 去重。校验/生成 readerVersion 与内容计数时须包含全部月度文件与 supplements。
