@@ -1,12 +1,12 @@
 {
   "appVersion": "2026-12-28-reader-v3-qzdot-incremental",
   "assetsVersion": "75b1924c9e54b8850b03",
-  "readerVersion": "5b0b531d528e8093f400",
+  "readerVersion": "681fddd32a5ff1c92d1c",
   "latestEditionId": "2026-12-28-0800",
-  "records": 1867,
-  "briefs": 6244,
-  "lastScanAt": "2026-12-28T07:05:29.336Z",
-  "contentHash": "5c47170123a3a6c2e5e15d9505da6f3b9ac658c8d9854331a237f1188612aa26",
+  "records": 2130,
+  "briefs": 6213,
+  "lastScanAt": "2026-12-28T07:17:05.647888Z",
+  "contentHash": "f7635cfe311f942fc692aa09355a5c0feb56ffcd7a69338296f86e80afd6e483",
   "baseReaderVersion": "37da936750068895ab1e",
   "qzdotArchive": true
 }
