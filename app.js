@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '2026-10-31-reader-v2.9-favorite-alias-signatures';
+const APP_VERSION = '2026-12-28-reader-v3-qzdot-incremental';
 const FAVORITES_KEY = 'robotics-daily-favorites-v1';
 const FAVORITES_SEEN_KEY = 'robotics-daily-favorites-seen-v1';
 let db = window.ROBOTICS_DAILY || { records: [], editions: [], briefs: [] };
@@ -310,6 +310,36 @@ function checkVersion(manifest) {
   const currentAssets = document.querySelector('meta[name="robotics-build"]')?.content;
   if ((manifest.appVersion && manifest.appVersion !== APP_VERSION) || (manifest.assetsVersion && currentAssets && manifest.assetsVersion !== currentAssets)) showBanner('阅读页面已有新版本，点击即可切换。', manifest.assetsVersion || manifest.appVersion);
 }
+// Preserve the original archive and load small monthly additions independently.
+function mergeQzdotArchive(base, chunks, manifest) {
+  const records = new Map(array(base.records).map(record => [record.id, record]));
+  const briefs = new Map(array(base.briefs).map(record => [record.id, record]));
+  const editions = new Map(array(base.editions).map(edition => [edition.id, edition]));
+  const dailyHighlights = {...base.dailyHighlights};
+  for (const chunk of chunks) {
+    if (!Array.isArray(chunk.records) || !Array.isArray(chunk.editions) || !Array.isArray(chunk.briefs)) throw new Error('增量归档格式不可用');
+    for (const record of chunk.records) {
+      const old = records.get(record.id) || briefs.get(record.id);
+      records.set(record.id, old ? {...old, ...record, aliasIds: unique([...array(old.aliasIds), ...array(record.aliasIds)])} : record);
+      briefs.delete(record.id);
+    }
+    for (const brief of chunk.briefs) if (!records.has(brief.id)) briefs.set(brief.id, {...briefs.get(brief.id), ...brief});
+    for (const edition of chunk.editions) editions.set(edition.id, edition);
+    Object.assign(dailyHighlights, chunk.dailyHighlights || {});
+  }
+  return {...base, records:[...records.values()], briefs:[...briefs.values()], editions:[...editions.values()], dailyHighlights, lastScanAt:manifest.lastScanAt || base.lastScanAt, readerVersion:manifest.readerVersion || base.readerVersion};
+}
+async function loadCompleteArchive(manifest) {
+  const version = encodeURIComponent(manifest.baseReaderVersion || manifest.readerVersion || Date.now());
+  const base = await fetchJSON('./data.json?v=' + version);
+  if (!Array.isArray(base.records) || !Array.isArray(base.editions) || base.archivePreview) throw new Error('归档格式不可用');
+  if (!manifest.qzdotArchive) return base;
+  const index = await fetchJSON('./qzdot/index.json?v=' + encodeURIComponent(manifest.readerVersion), 12000);
+  if (!Array.isArray(index.months) || index.months.some(month => !/^\d{4}-\d{2}$/.test(month))) throw new Error('增量索引格式不可用');
+  const chunks = await Promise.all(unique(index.months).sort().map(month => fetchJSON('./qzdot/' + month + '.json?v=' + encodeURIComponent(manifest.readerVersion))));
+  return mergeQzdotArchive(base, chunks, manifest);
+}
+
 let archiveLoading = false, lastRefreshAt = 0;
 async function refreshData(manual = false) {
   if (location.protocol === 'file:') { if (manual) $('refresh-status').textContent = '当前为离线副本，联网版更新后可重新下载。'; return; }
@@ -321,19 +351,14 @@ async function refreshData(manual = false) {
   if (manual) $('refresh-status').textContent = '正在检查最新归档…';
   if (db.archivePreview) setLoading('今日精选已就绪，正在加载其余简讯与历史搜索…');
   try {
-    let version = db.readerVersion;
-    if (!db.archivePreview && db.editions.length) {
-      const manifest = await fetchJSON('./site-manifest.json?t=' + Date.now(), 12000);
-      checkVersion(manifest);
-      if (manifest.readerVersion && manifest.readerVersion === db.readerVersion) {
-        lastRefreshAt = Date.now();
-        $('refresh-status').textContent = manual ? '已是最新归档' : '';
-        return;
-      }
-      version = manifest.readerVersion || String(Date.now());
+    const manifest = await fetchJSON('./site-manifest.json?t=' + Date.now(), 12000);
+    checkVersion(manifest);
+    if (!db.archivePreview && db.editions.length && manifest.readerVersion && manifest.readerVersion === db.readerVersion) {
+      lastRefreshAt = Date.now();
+      $('refresh-status').textContent = manual ? '已是最新归档' : '';
+      return;
     }
-    const data = await fetchJSON('./data.json?v=' + encodeURIComponent(version || Date.now()));
-    if (!Array.isArray(data.records) || !Array.isArray(data.editions) || data.archivePreview) throw new Error('归档格式不可用');
+    const data = await loadCompleteArchive(manifest);
     if (sequence !== refreshSequence) return;
     const changed = db.archivePreview || data.readerVersion !== db.readerVersion || !db.editions.length;
     db = data; window.ROBOTICS_DAILY = db; rebuild();
