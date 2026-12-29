@@ -1,12 +1,1 @@
-{
-  "appVersion": "2026-12-28-reader-v4-qzdot-broad",
-  "assetsVersion": "a75e73d9637cd54b4a1f",
-  "readerVersion": "7511adade9615ab324f8",
-  "latestEditionId": "2026-12-28-0800",
-  "records": 2132,
-  "briefs": 9141,
-  "lastScanAt": "2026-12-28T07:33:15.942020Z",
-  "contentHash": "c20c6e6c69f743adf444e30c3b58c7c5a0b274f642478d67d2ae9a8e051cb246",
-  "baseReaderVersion": "37da936750068895ab1e",
-  "qzdotArchive": true
-}
+{"appVersion":"2026-12-28-reader-v4-qzdot-broad","assetsVersion":"a75e73d9637cd54b4a1f","readerVersion":"088cc4a11445c520da8f","latestEditionId":"2026-12-29-0800","records":2137,"briefs":9157,"lastScanAt":"2026-12-29T00:14:21Z","contentHash":"fbd013e35befe651b87ec0fc5c9bf87662b18c9a54ad81147a01b5315d983f00","baseReaderVersion":"37da936750068895ab1e","qzdotArchive":true}
